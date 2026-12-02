@@ -53,6 +53,11 @@ dependencies:
   url_launcher: ^6.3.3
   crypto: ^3.0.8
   webview_flutter: ^4.14.1
+# xterm with a contrast fix (see third_party/xterm/PATCHES.md).
+dependency_overrides:
+  xterm:
+    path: third_party/xterm
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
