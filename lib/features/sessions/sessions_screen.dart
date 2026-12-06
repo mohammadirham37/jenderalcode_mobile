@@ -11,6 +11,7 @@ import '../agents/agent_cli.dart';
 import '../agents/agent_session_tile.dart';
 import '../agents/new_session_sheet.dart';
 import '../chat/composer_logic.dart';
+import '../desktops/activity.dart';
 import '../desktops/capabilities.dart';
 import '../terminal/terminal_controller.dart';
 import '../terminal/terminal_look.dart';
@@ -177,6 +178,10 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
   Widget build(BuildContext context) {
     final data = ref.watch(sessionsProvider(_key));
     final caps = ref.watch(capabilitiesProvider(widget.desktopId));
+    final busy = {
+      for (final a in ref.watch(activityProvider(widget.desktopId)))
+        if (a.workspaceId == widget.workspaceId) a.id,
+    };
     final agents = caps.terminal
         ? [
             for (final t in ref.watch(terminalsProvider(widget.desktopId)).value ??
@@ -259,6 +264,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                           for (final t in agents) ...[
                             AgentSessionTile(
                               t: t,
+                              working: busy.contains(t.id),
                               onTap: () => _openTerminal(t),
                               onClose: t.isRemote ? () => _closeTerminal(t) : null,
                             ),
@@ -271,6 +277,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                         for (final s in list) ...[
                           _SessionTile(
                             s: s,
+                            working: busy.contains(s.id),
                             onTap: () => _open(s),
                             onRename: () => _rename(s),
                             onDelete: () => _delete(s),
@@ -290,11 +297,13 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
 class _SessionTile extends StatelessWidget {
   const _SessionTile({
     required this.s,
+    this.working = false,
     required this.onTap,
     required this.onRename,
     required this.onDelete,
   });
   final Session s;
+  final bool working;
   final VoidCallback onTap;
   final VoidCallback onRename;
   final VoidCallback onDelete;
@@ -304,7 +313,7 @@ class _SessionTile extends StatelessWidget {
     final meta = [
       if (s.modelName != null) s.modelName!,
       '${s.messageCount} msg',
-      relativeTime(s.updatedAt),
+      if (working) 'working' else relativeTime(s.updatedAt),
     ].join(' · ');
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -313,7 +322,9 @@ class _SessionTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
           child: Row(children: [
-            Icon(Icons.chat_bubble_outline, size: 20, color: s.isYolo ? cs.error : cs.primary),
+            working
+                ? const WorkingSpinner(size: 20)
+                : Icon(Icons.chat_bubble_outline, size: 20, color: s.isYolo ? cs.error : cs.primary),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

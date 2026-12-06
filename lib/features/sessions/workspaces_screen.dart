@@ -7,6 +7,7 @@ import '../../core/rpc/models.dart';
 import '../../core/rpc/rpc_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
+import '../desktops/activity.dart';
 import '../desktops/capabilities.dart';
 import '../desktops/desktops_controller.dart';
 import 'sessions_providers.dart';
@@ -27,6 +28,7 @@ class WorkspacesScreen extends ConsumerWidget {
         .firstOrNull;
     final online = ref.watch(presenceProvider).value?[desktopId] ?? false;
     final data = ref.watch(desktopOverviewProvider(desktopId));
+    final activity = ref.watch(activityProvider(desktopId));
     Future<void> refresh() => ref.refresh(desktopOverviewProvider(desktopId).future);
     return Scaffold(
       appBar: AppBar(
@@ -83,7 +85,11 @@ class WorkspacesScreen extends ConsumerWidget {
                   const SizedBox(height: 22),
                   const Eyebrow('Projects'),
                   const SizedBox(height: 2),
-                  Text('Pick a project to chat, run agents or view files.',
+                  Text(
+                      activity.isEmpty
+                          ? 'Pick a project to chat, run agents or view files.'
+                          : 'Pick a project to chat, run agents or view files. '
+                              'A spinner marks projects where an agent is still working.',
                       style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   if (o.workspaces.isEmpty)
@@ -92,6 +98,7 @@ class WorkspacesScreen extends ConsumerWidget {
                   for (final w in o.workspaces) ...[
                     _WorkspaceTile(
                       w: w,
+                      working: [for (final a in activity) if (a.workspaceId == w.id) a.label],
                       onTap: () => context.push(
                           '/d/$desktopId/w/${w.id}?name=${Uri.encodeQueryComponent(w.name)}'),
                     ),
@@ -108,9 +115,12 @@ class WorkspacesScreen extends ConsumerWidget {
 }
 
 class _WorkspaceTile extends StatelessWidget {
-  const _WorkspaceTile({required this.w, required this.onTap});
+  const _WorkspaceTile({required this.w, required this.onTap, this.working = const []});
   final Workspace w;
   final VoidCallback onTap;
+
+  /// Agents working in this project (labels), empty when none.
+  final List<String> working;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -149,8 +159,23 @@ class _WorkspaceTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: mono(context, size: 11.5, color: cs.onSurfaceVariant)),
+                if (working.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('Working: ${working.join(', ')}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono(context, size: 11.5, color: cs.primary)),
+                ],
               ]),
             ),
+            if (working.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Tooltip(
+                message: working.length == 1 ? 'Agent working' : '${working.length} agents working',
+                child: const WorkingSpinner(),
+              ),
+              const SizedBox(width: 4),
+            ],
             Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
           ]),
         ),
