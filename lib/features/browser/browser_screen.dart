@@ -23,7 +23,7 @@ class BrowserScreen extends ConsumerStatefulWidget {
   ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
 }
 
-class _BrowserScreenState extends ConsumerState<BrowserScreen> {
+class _BrowserScreenState extends ConsumerState<BrowserScreen> with WidgetsBindingObserver {
   late final BrowserProxy _proxy = BrowserProxy(_rpc);
   late final WebViewController _web;
   final _address = TextEditingController();
@@ -52,13 +52,34 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         onPageFinished: (_) => _updateHistory(),
         onNavigationRequest: _onNavigation,
       ));
+    WidgetsBinding.instance.addObserver(this);
     _address.text = widget.initialUrl ?? '';
     Future.microtask(_loadTargets);
     if (widget.initialUrl != null) Future.microtask(() => _go(widget.initialUrl!));
   }
 
+  /// Desktop URL shown when the app went to the background (proxy stopped).
+  Uri? _parked;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      // Nothing else on the phone may reach the desktop through the proxy
+      // while the app is not in front.
+      if (_proxy.target != null) {
+        _parked = Uri.tryParse(_address.text) ?? _proxy.target;
+        _proxy.stop();
+      }
+    } else if (state == AppLifecycleState.resumed && _parked != null) {
+      final back = _parked!;
+      _parked = null;
+      _go(back.toString());
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _proxy.stop();
     _address.dispose();
     _addressFocus.dispose();
@@ -122,15 +143,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final base = _proxy.base;
     if (base != null && u.host == base.host && u.port == base.port) return NavigationDecision.navigate;
     if (u.scheme == 'about' || u.scheme == 'data' || u.scheme == 'blob') return NavigationDecision.navigate;
-    // Another dev server on the desktop: switch to it.
+    // Another dev server on the desktop: switch to it after asking (a page
+    // must not move the browser to other desktop services on its own).
     if (parseBrowserAddress(r.url) != null || (u.host == '127.0.0.1' && u.hasPort)) {
       final target = u.host == '127.0.0.1' ? u.replace(host: 'localhost') : u;
-      Future.microtask(() => _go(target.toString()));
+      if (!mounted) return NavigationDecision.prevent;
+      final ok = await confirmDialog(context,
+          title: 'Open another desktop address?',
+          body: 'This page wants to open ${target.toString()} on your desktop.',
+          confirm: 'Open');
+      if (ok && mounted) Future.microtask(() => _go(target.toString()));
       return NavigationDecision.prevent;
     }
-    // Anything else (the internet) opens in the phone's own browser.
-    if (u.scheme == 'http' || u.scheme == 'https') {
-      await launchUrl(u, mode: LaunchMode.externalApplication);
+    // Anything else (the internet) opens in the phone's own browser, after asking.
+    if ((u.scheme == 'http' || u.scheme == 'https') && mounted) {
+      final ok = await confirmDialog(context,
+          title: 'Open in your browser?',
+          body: 'This page links to ${u.toString()}. It opens in your phone\'s browser, outside JenderalCode.',
+          confirm: 'Open');
+      if (ok) await launchUrl(u, mode: LaunchMode.externalApplication);
     }
     return NavigationDecision.prevent;
   }

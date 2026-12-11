@@ -16,8 +16,9 @@ const maxProxyRequestBody = 384 * 1024;
 /// forwarded to the desktop as `http.request`, which fetches it from the dev
 /// server on the computer; large responses arrive in `http.read` chunks.
 ///
-/// It listens on `127.0.0.1` with the target's port when that port is free,
-/// so absolute `http://localhost:<port>/…` URLs in the page also come here.
+/// It listens on `127.0.0.1` with the target's port (refusing to start when
+/// another app holds it), so absolute `http://localhost:<port>/…` URLs in the
+/// page also come here, and only answers requests whose Host/Origin is itself.
 class BrowserProxy {
   BrowserProxy(this._call);
   final RpcCall _call;
@@ -44,7 +45,9 @@ class BrowserProxy {
     try {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, wanted);
     } on SocketException {
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      // No fallback port: the page's absolute `localhost:<port>` URLs would
+      // then load from whatever holds the port on this phone.
+      throw BrowserPortBusy(wanted);
     }
     server.autoCompress = false;
     _server = server;
@@ -85,6 +88,13 @@ class BrowserProxy {
     final t = _target, b = base;
     if (t == null || b == null) {
       res.statusCode = HttpStatus.serviceUnavailable;
+      await res.close();
+      return;
+    }
+    if (!_fromOurPage(req, b)) {
+      // Another app on the phone, or a website using DNS rebinding: the
+      // proxy only serves pages that the in-app browser loaded from it.
+      res.statusCode = HttpStatus.forbidden;
       await res.close();
       return;
     }
@@ -131,6 +141,24 @@ class BrowserProxy {
     } catch (e) {
       await _fail(res, HttpStatus.badGateway, '$e');
     }
+  }
+
+  /// The request's `Host` is the proxy itself, and its `Origin` (when sent)
+  /// is the proxy's own origin.
+  static bool _fromOurPage(HttpRequest req, Uri base) => allowedRequest(
+        host: req.headers.value(HttpHeaders.hostHeader),
+        origin: req.headers.value('origin'),
+        port: base.port,
+      );
+
+  /// Pure check behind [_fromOurPage] (tested): only `127.0.0.1:<port>` or
+  /// `localhost:<port>` as Host, and no foreign Origin.
+  static bool allowedRequest({required String? host, required String? origin, required int port}) {
+    final local = {'127.0.0.1:$port', 'localhost:$port'};
+    if (host == null || !local.contains(host.toLowerCase())) return false;
+    if (origin == null || origin.isEmpty) return true;
+    final o = origin.toLowerCase();
+    return o == 'http://127.0.0.1:$port' || o == 'http://localhost:$port';
   }
 
   Future<Uint8List?> _readBody(HttpRequest req) async {
@@ -200,4 +228,13 @@ Uri? parseBrowserAddress(String input) {
   final loopback = h == 'localhost' || h.endsWith('.localhost') || h == '::1' || RegExp(r'^127\.\d+\.\d+\.\d+$').hasMatch(h);
   if (!loopback) return null;
   return u.path.isEmpty ? u.replace(path: '/') : u;
+}
+
+/// The target's port is already taken on the phone by another app.
+class BrowserPortBusy implements Exception {
+  const BrowserPortBusy(this.port);
+  final int port;
+  @override
+  String toString() =>
+      'Port $port is already in use on this phone by another app. Close that app and try again.';
 }

@@ -98,11 +98,44 @@ void main() {
       expect(await res.transform(utf8.decoder).join(), contains('Nothing is listening'));
     });
 
-    test('falls back to another port when the target port is taken', () async {
+    test('refuses to start when another app holds the target port', () async {
       final taken = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => taken.close(force: true));
-      final base = await proxy.start(Uri.parse('http://localhost:${taken.port}'));
-      expect(base.port, isNot(taken.port));
+      await expectLater(proxy.start(Uri.parse('http://localhost:${taken.port}')), throwsA(isA<BrowserPortBusy>()));
+      expect(proxy.base, isNull);
+    });
+
+    test('answers 403 to requests that are not from its own page', () async {
+      final base = await proxy.start(Uri.parse('http://localhost:${await _freePort()}'));
+      final c = HttpClient();
+      addTearDown(() => c.close(force: true));
+      final req = await c.getUrl(base.replace(path: '/'));
+      req.headers.set(HttpHeaders.hostHeader, 'evil.example:${base.port}');
+      final res = await req.close();
+      expect(res.statusCode, HttpStatus.forbidden);
+      await res.drain<void>();
     });
   });
+
+  group('allowedRequest', () {
+    test('only the proxy itself as Host, and no foreign Origin', () {
+      bool ok(String? host, [String? origin]) =>
+          BrowserProxy.allowedRequest(host: host, origin: origin, port: 5173);
+      expect(ok('127.0.0.1:5173'), isTrue);
+      expect(ok('localhost:5173', 'http://localhost:5173'), isTrue);
+      expect(ok('LOCALHOST:5173', 'http://127.0.0.1:5173'), isTrue);
+      expect(ok(null), isFalse);
+      expect(ok('evil.example:5173'), isFalse, reason: 'DNS rebinding');
+      expect(ok('127.0.0.1:8080'), isFalse);
+      expect(ok('127.0.0.1:5173', 'https://evil.example'), isFalse);
+      expect(ok('127.0.0.1:5173', 'null'), isFalse);
+    });
+  });
+}
+
+Future<int> _freePort() async {
+  final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  final p = s.port;
+  await s.close();
+  return p;
 }
