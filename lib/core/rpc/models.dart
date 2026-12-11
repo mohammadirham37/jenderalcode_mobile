@@ -826,6 +826,9 @@ class CloudPass {
     this.startsAt,
     this.expiresAt,
     this.exhausted = false,
+    this.windowHours = 0,
+    this.windowResetsAt,
+    this.free = false,
   });
   final int id;
   final String planCode;
@@ -837,8 +840,22 @@ class CloudPass {
   final DateTime? expiresAt;
   final bool exhausted;
 
-  /// The daily free pass (100 requests/day, resets at midnight).
+  /// > 0: [requestsTotal]/[requestsUsed] count per rolling window of this
+  /// many hours (the first request starts a window).
+  final int windowHours;
+
+  /// When the running window ends and its requests come back; null while
+  /// no window runs (the full allowance is available).
+  final DateTime? windowResetsAt;
+
+  /// The free-tier pass (never expires; its [expiresAt] is the window end).
+  final bool free;
+
+  /// The old daily free pass (resets at midnight).
   bool get isFreeDaily => planCode == 'free-daily';
+
+  /// Any free-tier pass.
+  bool get isFree => free || planCode == 'free' || isFreeDaily;
   int get requestsLeft {
     final left = requestsTotal - requestsUsed;
     return left < 0 ? 0 : left;
@@ -862,6 +879,9 @@ class CloudPass {
         startsAt: _timeOrNull(j['starts_at']),
         expiresAt: _timeOrNull(j['expires_at']),
         exhausted: j['exhausted'] == true,
+        windowHours: _int(j['window_hours']),
+        windowResetsAt: _timeOrNull(j['window_resets_at']),
+        free: j['free'] == true,
       );
 }
 

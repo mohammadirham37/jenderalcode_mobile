@@ -214,4 +214,47 @@ void main() {
       expect(find.byIcon(Icons.cloud_outlined), findsOneWidget, reason: 'only the card header');
     });
   });
+
+  group('5-hour windows', () {
+    final now = DateTime.utc(2026, 12, 12, 10);
+    test('free window pass: running window shows its reset time', () {
+      final p = CloudPass.fromJson({
+        'id': 1, 'plan_code': 'free', 'plan_name': 'Gratis', 'requests_total': 100,
+        'requests_used': 100, 'expires_at': '2026-12-12T12:00:00Z', 'exhausted': false,
+        'window_hours': 5, 'window_resets_at': '2026-12-12T12:00:00Z', 'free': true,
+      });
+      expect(p.isFree, isTrue);
+      expect(p.isFreeDaily, isFalse);
+      expect(p.windowHours, 5);
+      expect(p.requestsLeft, 0);
+      expect(passTitle(p), 'Free');
+      final label = passExpiryLabel(p, now: now);
+      expect(label, startsWith('Per 5 h · resets '));
+      expect(label, contains('(in 2h 0m)'));
+      expect(label, isNot(contains('until')));
+    });
+    test('free window pass without a running window', () {
+      final p = CloudPass.fromJson({
+        'id': 1, 'plan_code': 'free', 'requests_total': 400, 'requests_used': 0,
+        'window_hours': 5, 'window_resets_at': null, 'free': true,
+      });
+      expect(passExpiryLabel(p, now: now), 'Per 5 h · starts with your next request');
+    });
+    test('paid monthly pass shows the window and its end date', () {
+      final p = CloudPass.fromJson({
+        'id': 2, 'plan_code': 'monthly-400', 'plan_name': 'Bulanan', 'requests_total': 400,
+        'requests_used': 12, 'expires_at': '2027-01-11T10:00:00Z', 'window_hours': 5,
+        'window_resets_at': '2026-12-12T13:00:00Z', 'free': false,
+      });
+      expect(p.isFree, isFalse);
+      expect(passTitle(p), 'Bulanan');
+      expect(passExpiryLabel(p, now: now), contains('· until '));
+    });
+    test('old servers: no window fields', () {
+      final p = CloudPass.fromJson({'id': 3, 'plan_code': 'daily-400', 'requests_total': 400, 'requests_used': 1});
+      expect(p.windowHours, 0);
+      expect(p.windowResetsAt, isNull);
+      expect(p.isFree, isFalse);
+    });
+  });
 }

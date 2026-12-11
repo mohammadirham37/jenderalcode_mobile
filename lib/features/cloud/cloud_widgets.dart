@@ -85,7 +85,7 @@ class _Body extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
         ),
       ]),
-      if (a.expiresAt != null && !a.passes.every((p) => p.isFreeDaily))
+      if (a.expiresAt != null && !a.passes.every((p) => p.isFree))
         Text('Until ${formatCloudDate(a.expiresAt!)}',
             style: mono(context, size: 11, color: cs.onSurfaceVariant)),
       if (err != null) _Note(text: err, color: cs.error),

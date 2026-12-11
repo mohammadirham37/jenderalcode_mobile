@@ -51,12 +51,32 @@ String? timeLeft(DateTime t, DateTime now) {
 }
 
 /// Title line of a pass card.
-String passTitle(CloudPass p) =>
-    p.isFreeDaily ? 'Free today' : (p.planName.isNotEmpty ? p.planName : p.planCode);
+String passTitle(CloudPass p) => p.isFreeDaily
+    ? 'Free today'
+    : p.isFree
+        ? 'Free'
+        : (p.planName.isNotEmpty ? p.planName : p.planCode);
+
+/// "14:30" in local time.
+String clockTime(DateTime t) {
+  final l = t.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(l.hour)}:${two(l.minute)}';
+}
 
 /// Expiry line of a pass card.
 String passExpiryLabel(CloudPass p, {DateTime? now}) {
   if (p.isFreeDaily) return 'Free today · resets at midnight';
+  if (p.windowHours > 0) {
+    final n = now ?? DateTime.now();
+    final r = p.windowResetsAt;
+    final window = r == null
+        ? 'Per ${p.windowHours} h · starts with your next request'
+        : 'Per ${p.windowHours} h · resets ${clockTime(r)}${timeLeft(r, n) == null ? '' : ' (${timeLeft(r, n)})'}';
+    if (p.isFree) return window;
+    final t = p.expiresAt;
+    return t == null ? window : '$window · until ${formatCloudDate(t)}';
+  }
   final t = p.expiresAt;
   if (t == null) return 'No expiry date';
   final left = timeLeft(t, now ?? DateTime.now());
