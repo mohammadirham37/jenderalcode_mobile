@@ -39,6 +39,13 @@ alamat ini secara tetap (tidak bisa diubah user).
   `SHA-256(token)`. Header: `Authorization: Bearer <device_token>`.
 - Satu desktop dimiliki satu akun user. Satu mobile = satu login Google di
   satu ponsel.
+- Desktop hanya menerima ponsel yang login dengan email Google yang sama
+  dengan login JenderalCode Cloud di desktop itu (`cloud:email` di
+  credential store). Tanpa login Cloud, remote control berstatus
+  `signed_out` dan pairing ditolak. Pairing dari ponsel dengan email lain
+  dibatalkan di relay (`DELETE /v1/peers/...`, dan `DELETE /v1/devices/...`
+  bila desktop baru terdaftar oleh pairing itu); ponsel yang sudah
+  berpasangan dengan email lain diabaikan (`account_matches: false`).
 
 ## 3. Kriptografi
 
@@ -329,6 +336,8 @@ dari `fs.find`, maks. 20) dan `images:[{mime, data}]` (base64 tanpa prefix
 supaya pesan terenkripsi tetap di bawah batas frame 1 MiB). Aturan vision dan ukuran sama dengan desktop. Pesan dengan
 lampiran tidak bisa dipakai untuk `chat.steer`.
 
+Tool `question` (agent bertanya ke user) belum bisa dijawab dari ponsel: turn menunggu dengan tool run `question` berstatus `running` dan event `status` `waiting_approval` yang `detail`-nya meminta jawaban di aplikasi desktop; dari ponsel hanya bisa menunggu atau `chat.cancel`.
+
 ### 6.7 Files dan Editor
 
 Path selalu relatif terhadap root proyek; desktop menolak path yang keluar dari
@@ -407,6 +416,25 @@ tanpa itu → `not_allowed`.
 Desktop meminta body tanpa kompresi (`Accept-Encoding: identity`) dan membuang
 header per-hop (`connection`, `transfer-encoding`, `content-length`, `host`, …).
 WebSocket (HMR) belum diteruskan: halaman dimuat ulang secara manual.
+
+### 6.11 JenderalCode Cloud
+
+Akun JenderalCode Cloud desktop (provider bawaan `jenderalcode-cloud`, model
+`irham-model-flash`; spesifikasi `docs/CLOUD_API.md`). Hanya baca; tidak butuh
+capability. Desktop lama menjawab galat method tidak dikenal: ponsel
+menyembunyikan bagian ini.
+
+| Method | Params | Result |
+|---|---|---|
+| `cloud.account` | `{}` | `{signed_in:bool, account:CloudAccount\|null, error:string\|null}`. `error` bila Cloud tidak terjangkau (akun lalu `null`). |
+
+```
+CloudAccount = {user:{id, email, name, billing:"prepaid"|"standard"},
+                requests_left:int, expires_at:string|null,
+                passes:[{id, plan_code, plan_name, requests_total, requests_used,
+                         models:[string], starts_at, expires_at, exhausted:bool}]}
+```
+`plan_code:"free-daily"` = jatah gratis hari ini (reset tengah malam WIB).
 
 ## 7. QR pairing
 
