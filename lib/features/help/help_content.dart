@@ -156,6 +156,7 @@ const helpSections = <HelpSection>[
     steps: [
       'Di halaman desktop atau proyek, tekan Usage.',
       'Tarik layar ke bawah untuk memperbarui angkanya.',
+      'Kartu JenderalCode Cloud (di halaman desktop dan Usage) menampilkan akun Google yang login di desktop, sisa request, dan tiap paket. Belum login: buka JenderalCode Desktop → Provider Center.',
     ],
   ),
   HelpSection(

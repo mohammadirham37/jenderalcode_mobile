@@ -9,6 +9,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../desktops/activity.dart';
 import '../desktops/capabilities.dart';
+import '../cloud/cloud_account.dart';
+import '../cloud/cloud_widgets.dart';
 import '../desktops/desktops_controller.dart';
 import 'sessions_providers.dart';
 import '../help/help_content.dart';
@@ -29,7 +31,10 @@ class WorkspacesScreen extends ConsumerWidget {
     final online = ref.watch(presenceProvider).value?[desktopId] ?? false;
     final data = ref.watch(desktopOverviewProvider(desktopId));
     final activity = ref.watch(activityProvider(desktopId));
-    Future<void> refresh() => ref.refresh(desktopOverviewProvider(desktopId).future);
+    Future<void> refresh() {
+      ref.invalidate(cloudAccountProvider(desktopId));
+      return ref.refresh(desktopOverviewProvider(desktopId).future);
+    }
     return Scaffold(
       appBar: AppBar(
         title: Row(children: [
@@ -82,6 +87,8 @@ class WorkspacesScreen extends ConsumerWidget {
                     dim: !ref.watch(capabilitiesProvider(desktopId)).browser,
                     onTap: () => context.push('/d/$desktopId/browser'),
                   ),
+                  const SizedBox(height: 10),
+                  CloudAccountCard(desktopId: desktopId),
                   const SizedBox(height: 22),
                   const Eyebrow('Projects'),
                   const SizedBox(height: 2),

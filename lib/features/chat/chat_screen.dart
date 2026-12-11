@@ -8,6 +8,8 @@ import '../../core/rpc/rpc_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/rpc/models.dart';
 import '../../core/widgets/common.dart';
+import '../cloud/cloud_account.dart';
+import '../cloud/cloud_widgets.dart';
 import '../desktops/capabilities.dart';
 import 'chat_catalog.dart';
 import 'chat_controller.dart';
@@ -148,6 +150,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final agentLabel = agent?.name ?? 'Agent';
     final modelLabel = model?.label ?? session?.modelName ?? 'Model';
     final lastInput = s.usage?.lastInput ?? s.inputTokens;
+    final onCloud = session?.providerId == cloudProviderId;
+    // A finished turn used requests: ask the desktop for the new balance.
+    ref.listen(chatProvider(_key).select((c) => c.busy), (was, now) {
+      if (was == true && !now && onCloud) ref.invalidate(cloudAccountProvider(widget.desktopId));
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -205,6 +212,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
       body: Column(children: [
         const ConnectionStrip(),
+        if (onCloud) CloudChatLine(desktopId: widget.desktopId),
         if (session?.isYolo == true && !caps.fullAccess)
           _Banner(text: _yoloBlockedText, color: cs.error),
         Expanded(

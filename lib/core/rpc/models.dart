@@ -813,3 +813,120 @@ class AgentUsageReport {
   static List<AgentUsageReport> listFrom(Object? v) =>
       [for (final j in _list(v)) AgentUsageReport.fromJson(j)];
 }
+
+/// One JenderalCode Cloud pass (`cloud.account`).
+class CloudPass {
+  const CloudPass({
+    required this.id,
+    required this.planCode,
+    required this.planName,
+    required this.requestsTotal,
+    required this.requestsUsed,
+    this.models = const [],
+    this.startsAt,
+    this.expiresAt,
+    this.exhausted = false,
+  });
+  final int id;
+  final String planCode;
+  final String planName;
+  final int requestsTotal;
+  final int requestsUsed;
+  final List<String> models;
+  final DateTime? startsAt;
+  final DateTime? expiresAt;
+  final bool exhausted;
+
+  /// The daily free pass (100 requests/day, resets at midnight).
+  bool get isFreeDaily => planCode == 'free-daily';
+  int get requestsLeft {
+    final left = requestsTotal - requestsUsed;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Share of the pass still left, 0..1 (0 when the total is unknown).
+  double get leftFraction =>
+      requestsTotal <= 0 ? 0 : (requestsLeft / requestsTotal).clamp(0.0, 1.0);
+
+  factory CloudPass.fromJson(Json j) => CloudPass(
+        id: _int(j['id']),
+        planCode: _str(j['plan_code']),
+        planName: _str(j['plan_name']),
+        requestsTotal: _int(j['requests_total']),
+        requestsUsed: _int(j['requests_used']),
+        models: [
+          if (j['models'] is List)
+            for (final m in j['models'] as List)
+              if (m is String) m,
+        ],
+        startsAt: _timeOrNull(j['starts_at']),
+        expiresAt: _timeOrNull(j['expires_at']),
+        exhausted: j['exhausted'] == true,
+      );
+}
+
+DateTime? _timeOrNull(Object? v) => v is String ? DateTime.tryParse(v) : null;
+
+/// The signed-in JenderalCode Cloud account (`cloud.account` → `account`).
+class CloudAccount {
+  const CloudAccount({
+    required this.userId,
+    required this.email,
+    required this.name,
+    required this.billing,
+    required this.requestsLeft,
+    this.expiresAt,
+    this.passes = const [],
+  });
+  final int userId;
+  final String email;
+  final String name;
+
+  /// `prepaid` or `standard`.
+  final String billing;
+  final int requestsLeft;
+  final DateTime? expiresAt;
+  final List<CloudPass> passes;
+
+  factory CloudAccount.fromJson(Json j) {
+    final u = _map(j['user']);
+    return CloudAccount(
+      userId: _int(u['id']),
+      email: _str(u['email']),
+      name: _str(u['name']),
+      billing: _str(u['billing'], 'prepaid'),
+      requestsLeft: _int(j['requests_left']),
+      expiresAt: _timeOrNull(j['expires_at']),
+      passes: [for (final p in _list(j['passes'])) CloudPass.fromJson(p)],
+    );
+  }
+}
+
+/// Result of `cloud.account`. [supported] is false on desktops that do not
+/// know the method yet.
+class CloudAccountInfo {
+  const CloudAccountInfo({
+    required this.signedIn,
+    this.account,
+    this.error,
+    this.supported = true,
+  });
+  final bool signedIn;
+  final CloudAccount? account;
+
+  /// e.g. the desktop could not reach the Cloud; [account] may then be null.
+  final String? error;
+  final bool supported;
+
+  static const unsupported = CloudAccountInfo(signedIn: false, supported: false);
+
+  factory CloudAccountInfo.fromJson(Json j) {
+    final a = j['account'];
+    final err = _strOrNull(j['error']);
+    return CloudAccountInfo(
+      signedIn: j['signed_in'] == true,
+      account: a is Map ? CloudAccount.fromJson(a.cast<String, dynamic>()) : null,
+      error: err == null || err.trim().isEmpty ? null : err,
+    );
+  }
+}

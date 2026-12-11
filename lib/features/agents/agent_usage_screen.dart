@@ -5,6 +5,8 @@ import '../../core/rpc/models.dart';
 import '../../core/rpc/rpc_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
+import '../cloud/cloud_account.dart';
+import '../cloud/cloud_widgets.dart';
 import 'agent_cli.dart';
 import '../help/help_content.dart';
 import '../help/help_screen.dart';
@@ -18,7 +20,10 @@ class AgentUsageScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(agentUsageProvider(desktopId));
-    Future<void> refresh() => ref.refresh(agentUsageProvider(desktopId).future);
+    Future<void> refresh() {
+      ref.invalidate(cloudAccountProvider(desktopId));
+      return ref.refresh(agentUsageProvider(desktopId).future);
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Agent usage'),
@@ -38,17 +43,21 @@ class AgentUsageScreen extends ConsumerWidget {
             error: (e, _) => ErrorPanel(message: e is RpcError ? e.readable : '$e', onRetry: refresh),
             data: (list) => RefreshIndicator(
               onRefresh: refresh,
-              child: list.isEmpty
-                  ? ListView(children: const [
-                      SizedBox(height: 120),
-                      EmptyPanel(title: 'No reports', body: 'No agent CLIs are enabled on the desktop.'),
-                    ])
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                      itemCount: list.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) => _ReportCard(r: list[i]),
-                    ),
+              // JenderalCode Cloud first: the desktop's own provider.
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                itemCount: list.length + 1 + (list.isEmpty ? 1 : 0),
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (_, i) => i == 0
+                    ? CloudAccountCard(desktopId: desktopId)
+                    : list.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.only(top: 60),
+                            child: EmptyPanel(
+                                title: 'No reports', body: 'No agent CLIs are enabled on the desktop.'),
+                          )
+                        : _ReportCard(r: list[i - 1]),
+              ),
             ),
           ),
         ),
