@@ -6,6 +6,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../core/rpc/models.dart';
 import '../../core/theme/app_theme.dart';
+import 'inline_diff.dart';
 
 class UserBubble extends StatelessWidget {
   const UserBubble({super.key, required this.message});
@@ -239,6 +240,8 @@ class _ToolRunCardState extends State<ToolRunCard> {
                 style: mono(context,
                     size: 11.5, color: r.error != null ? cs.error : cs.onSurfaceVariant)),
           ),
+        if (r.status == 'success' && fileChangeTools.contains(r.toolName))
+          InlineDiff(key: ValueKey('diff-${r.id}'), run: r),
         if (a != null && a.isPending)
           ApprovalBody(approval: a, deciding: widget.deciding, onDecide: widget.onDecide),
       ]),

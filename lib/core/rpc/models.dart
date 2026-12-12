@@ -170,6 +170,7 @@ class ToolRun {
     this.approvalId,
     required this.createdAt,
     this.finishedAt,
+    this.diff,
   });
   final String id;
   final String sessionId;
@@ -185,6 +186,10 @@ class ToolRun {
   final int createdAt;
   final int? finishedAt;
 
+  /// Git-style unified diff of what a successful fs_write / fs_edit /
+  /// fs_multi_edit / apply_patch wrote (protocol §6.4). Absent for older runs.
+  final String? diff;
+
   factory ToolRun.fromJson(Json j) => ToolRun(
         id: _str(j['id']),
         sessionId: _str(j['session_id']),
@@ -197,6 +202,7 @@ class ToolRun {
         approvalId: _strOrNull(j['approval_id']),
         createdAt: _int(j['created_at']),
         finishedAt: _intOrNull(j['finished_at']),
+        diff: _strOrNull(j['diff']),
       );
 
   static List<ToolRun> listFrom(Object? v) =>
