@@ -25,6 +25,8 @@ class Neutral {
   static const n950 = Color(0xFF0C0F0E);
 }
 
+/// App font (bundled, see pubspec.yaml); Inter is close to SF Pro.
+const String sansFamily = 'Inter';
 const String monoFamily = 'monospace';
 /// Corner radius; rounder than the desktop's (3–6 px) for touch.
 const double radius = 8;
@@ -85,6 +87,7 @@ ThemeData buildTheme(Brightness b) {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: sansFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
     splashFactory: InkRipple.splashFactory,
