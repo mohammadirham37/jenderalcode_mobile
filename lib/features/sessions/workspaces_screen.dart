@@ -12,6 +12,7 @@ import '../desktops/capabilities.dart';
 import '../cloud/cloud_account.dart';
 import '../cloud/cloud_widgets.dart';
 import '../desktops/desktops_controller.dart';
+import 'project_search.dart';
 import 'sessions_providers.dart';
 import '../help/help_content.dart';
 import '../help/help_screen.dart';
@@ -101,16 +102,13 @@ class WorkspacesScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   if (o.workspaces.isEmpty)
                     const EmptyPanel(
-                        title: 'No projects', body: 'Open a folder on the desktop first.'),
-                  for (final w in o.workspaces) ...[
-                    _WorkspaceTile(
-                      w: w,
-                      working: [for (final a in activity) if (a.workspaceId == w.id) a.label],
-                      onTap: () => context.push(
-                          '/d/$desktopId/w/${w.id}?name=${Uri.encodeQueryComponent(w.name)}'),
+                        title: 'No projects', body: 'Open a folder on the desktop first.')
+                  else
+                    _ProjectList(
+                      desktopId: desktopId,
+                      workspaces: o.workspaces,
+                      activity: activity,
                     ),
-                    const SizedBox(height: 8),
-                  ],
                 ],
               ),
             ),
@@ -118,6 +116,72 @@ class WorkspacesScreen extends ConsumerWidget {
         ),
       ]),
     );
+  }
+}
+
+/// The project tiles with a search field above them (name or folder path).
+class _ProjectList extends StatefulWidget {
+  const _ProjectList({required this.desktopId, required this.workspaces, required this.activity});
+  final String desktopId;
+  final List<Workspace> workspaces;
+  final List<AgentActivity> activity;
+  @override
+  State<_ProjectList> createState() => _ProjectListState();
+}
+
+class _ProjectListState extends State<_ProjectList> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final shown = filterWorkspaces(widget.workspaces, _query.text);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        controller: _query,
+        onChanged: (_) => setState(() {}),
+        textInputAction: TextInputAction.search,
+        autocorrect: false,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Search projects (${widget.workspaces.length})',
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _query.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => setState(_query.clear),
+                ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      if (shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Text('No project matches "${_query.text.trim()}".',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+        ),
+      for (final w in shown) ...[
+        _WorkspaceTile(
+          w: w,
+          working: [for (final a in widget.activity) if (a.workspaceId == w.id) a.label],
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            context.push(
+                '/d/${widget.desktopId}/w/${w.id}?name=${Uri.encodeQueryComponent(w.name)}');
+          },
+        ),
+        const SizedBox(height: 8),
+      ],
+    ]);
   }
 }
 
