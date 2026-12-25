@@ -10,7 +10,7 @@ import '../../core/theme/app_theme.dart';
 import 'project_api.dart';
 
 /// How a file is shown instead of the text editor.
-enum PreviewKind { image, svg, docx, sheet, pptx, pdf }
+enum PreviewKind { image, svg, docx, sheet, pptx, pdf, video, audio }
 
 const _byExt = {
   'png': PreviewKind.image,
@@ -29,6 +29,20 @@ const _byExt = {
   'ods': PreviewKind.sheet,
   'pptx': PreviewKind.pptx,
   'pdf': PreviewKind.pdf,
+  'mp4': PreviewKind.video,
+  'm4v': PreviewKind.video,
+  'mov': PreviewKind.video,
+  'webm': PreviewKind.video,
+  'ogv': PreviewKind.video,
+  '3gp': PreviewKind.video,
+  'mp3': PreviewKind.audio,
+  'm4a': PreviewKind.audio,
+  'aac': PreviewKind.audio,
+  'wav': PreviewKind.audio,
+  'ogg': PreviewKind.audio,
+  'oga': PreviewKind.audio,
+  'opus': PreviewKind.audio,
+  'flac': PreviewKind.audio,
 };
 
 /// The preview for [path], or null when it opens in the text editor.
@@ -44,6 +58,16 @@ String _mime(String path) {
   return switch (ext) {
     'svg' => 'image/svg+xml',
     'ico' => 'image/x-icon',
+    // QuickTime files are usually H.264 MP4 inside; Android plays them as such.
+    'mp4' || 'm4v' || 'mov' => 'video/mp4',
+    'webm' => 'video/webm',
+    'ogv' => 'video/ogg',
+    '3gp' => 'video/3gpp',
+    'mp3' => 'audio/mpeg',
+    'm4a' || 'aac' => 'audio/mp4',
+    'wav' => 'audio/wav',
+    'ogg' || 'oga' || 'opus' => 'audio/ogg',
+    'flac' => 'audio/flac',
     _ => 'image/$ext',
   };
 }
@@ -54,6 +78,8 @@ String _label(PreviewKind k) => switch (k) {
       PreviewKind.sheet => 'Spreadsheet',
       PreviewKind.pptx => 'Presentation',
       PreviewKind.pdf => 'PDF',
+      PreviewKind.video => 'Video',
+      PreviewKind.audio => 'Audio',
     };
 
 String previewError(Object e) {
@@ -84,8 +110,8 @@ Future<Uint8List> fetchFileBytes(Future<Map<String, dynamic>> Function(int offse
   return out.takeBytes();
 }
 
-/// Read-only full-screen preview of an image, PDF, Word, Excel or
-/// PowerPoint file from the desktop project.
+/// Read-only full-screen preview of an image, video, audio, PDF, Word, Excel
+/// or PowerPoint file from the desktop project.
 class FilePreviewScreen extends StatefulWidget {
   const FilePreviewScreen({super.key, required this.api, required this.path, required this.kind});
   final ProjectApi api;
@@ -262,6 +288,7 @@ class _WebPreviewState extends State<_WebPreview> {
       PreviewKind.sheet => 'sheet',
       PreviewKind.pptx => 'pptx',
       PreviewKind.pdf => 'pdf',
+      PreviewKind.video || PreviewKind.audio => 'media',
     };
     final dark = Theme.of(context).brightness == Brightness.dark;
     try {

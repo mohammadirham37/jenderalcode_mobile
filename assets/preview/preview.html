@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' file:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src blob:; connect-src blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' file:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src 'self' data: blob:; worker-src blob:; connect-src blob: data:">
 <style>
   html, body { margin: 0; background: #eef1ef; color: #1d2321; font: 14px -apple-system, Roboto, "Segoe UI", sans-serif; }
   html.dark, html.dark body { background: #141917; color: #dde3e0; }
@@ -13,6 +13,9 @@
   #root.kind-docx .docx-wrapper > section.docx { margin: 0 auto 8px !important; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
   #root.kind-image { min-height: calc(100vh - 16px); display: flex; align-items: center; justify-content: center; }
   #root.kind-image img { max-width: 100%; height: auto; background: #fff; }
+  #root.kind-media { min-height: calc(100vh - 16px); display: flex; align-items: center; justify-content: center; }
+  #root.kind-media video { width: 100%; max-height: calc(100vh - 16px); background: #000; }
+  #root.kind-media audio { width: 100%; }
   #root.kind-sheet { padding: 0; display: flex; flex-direction: column; height: 100vh; }
   .sheet { flex: 1; overflow: auto; background: #fff; }
   html.dark .sheet { background: #1b211f; }

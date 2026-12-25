@@ -12,6 +12,8 @@ void main() {
     expect(previewKindOf('x.pdf'), PreviewKind.pdf);
     expect(previewKindOf('logo.png'), PreviewKind.image);
     expect(previewKindOf('logo.svg'), PreviewKind.svg);
+    expect(previewKindOf('rekaman.MP4'), PreviewKind.video);
+    expect(previewKindOf('suara.mp3'), PreviewKind.audio);
     expect(previewKindOf('main.dart'), isNull);
     expect(previewKindOf('.png'), isNull);
     expect(previewKindOf('Makefile'), isNull);

@@ -1,5 +1,5 @@
-// Read-only document preview for the phone (Word, Excel, PowerPoint, PDF and
-// images the phone cannot decode itself, such as SVG). The app loads
+// Read-only document preview for the phone (Word, Excel, PowerPoint, PDF,
+// video, audio and images the phone cannot decode itself, such as SVG). The app loads
 // assets/preview/preview.html into a WebView that may not navigate anywhere,
 // sends the file's bytes in base64 pieces (jcBegin / jcAppend) and calls
 // jcRender. Nothing is fetched from the network, macros never run and links
@@ -67,6 +67,7 @@ window.jcRender = async (kind, mime, dark) => {
       : kind === "pptx" ? await pptx(el, data)
       : kind === "pdf" ? await pdf(el, data)
       : kind === "sheet" ? sheet(el, data)
+      : kind === "media" ? await media(el, data, mime)
       : await image(el, data, mime);
     post({ type: "done", note: note || null });
   } catch (e) {
@@ -203,6 +204,20 @@ function sheet(el, data) {
   }
   show(0);
   return null;
+}
+
+function media(el, data, mime) {
+  const tag = mime.startsWith("audio/") ? "audio" : "video";
+  const m = document.createElement(tag);
+  m.controls = true;
+  m.playsInline = true;
+  m.preload = "metadata";
+  m.src = URL.createObjectURL(new Blob([data], { type: mime }));
+  el.appendChild(m);
+  return new Promise((resolve, reject) => {
+    m.onloadedmetadata = () => resolve(null);
+    m.onerror = () => reject(new Error(`This ${tag} format cannot be played on the phone.`));
+  });
 }
 
 function image(el, data, mime) {
