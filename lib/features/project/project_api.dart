@@ -25,6 +25,10 @@ class ProjectApi {
   Future<FileContent> read(String path) async =>
       FileContent.fromJson(await rpc.call('fs.read', _p({'path': path})), path);
 
+  /// One piece (≤ 384 KiB) of a file's raw bytes from [offset], for previews.
+  Future<Json> readBytes(String path, int offset) =>
+      rpc.call('fs.read_bytes', _p({'path': path, 'offset': offset}));
+
   Future<void> write(String path, String content) =>
       rpc.call('fs.write', _p({'path': path, 'content': content}));
 

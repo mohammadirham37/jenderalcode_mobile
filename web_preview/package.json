@@ -1,0 +1,17 @@
+{
+  "name": "jenderalcode-mobile-preview",
+  "private": true,
+  "description": "Document preview page bundled into assets/preview/ (see README.md)",
+  "scripts": {
+    "build": "esbuild src/preview.js --bundle --format=iife --minify --target=chrome100 --legal-comments=external --outfile=../assets/preview/preview.js --log-level=warning"
+  },
+  "dependencies": {
+    "docx-preview": "^0.4.1",
+    "pdfjs-dist": "^6.5.438",
+    "pptx-preview": "^1.0.7",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

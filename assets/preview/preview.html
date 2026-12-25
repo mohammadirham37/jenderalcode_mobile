@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' file:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; worker-src blob:; connect-src blob: data:">
+<style>
+  html, body { margin: 0; background: #eef1ef; color: #1d2321; font: 14px -apple-system, Roboto, "Segoe UI", sans-serif; }
+  html.dark, html.dark body { background: #141917; color: #dde3e0; }
+  #root { padding: 8px; }
+  #root.kind-pdf canvas, #root.kind-pptx > * { display: block; margin: 0 auto 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  #root.kind-docx .docx-wrapper { background: transparent !important; padding: 0 !important; }
+  #root.kind-docx .docx-wrapper > section.docx { margin: 0 auto 8px !important; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  #root.kind-image { min-height: calc(100vh - 16px); display: flex; align-items: center; justify-content: center; }
+  #root.kind-image img { max-width: 100%; height: auto; background: #fff; }
+  #root.kind-sheet { padding: 0; display: flex; flex-direction: column; height: 100vh; }
+  .sheet { flex: 1; overflow: auto; background: #fff; }
+  html.dark .sheet { background: #1b211f; }
+  table { border-collapse: collapse; font: 12px ui-monospace, "Roboto Mono", monospace; }
+  th, td { border: 1px solid #d5dbd8; padding: 2px 6px; white-space: pre; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  html.dark th, html.dark td { border-color: #2c3431; }
+  th { background: #eef1ef; color: #6b7571; font-weight: normal; position: sticky; top: 0; }
+  tbody th { position: sticky; left: 0; text-align: right; }
+  html.dark th { background: #222a27; color: #8b9692; }
+  .note { font-size: 12px; color: #6b7571; padding: 4px 8px; }
+  .note:empty { display: none; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 6px 8px; border-top: 1px solid #d5dbd8; }
+  html.dark .tabs { border-color: #2c3431; }
+  .tabs button { border: 0; background: none; color: inherit; padding: 6px 10px; border-radius: 4px; white-space: nowrap; font: inherit; font-size: 13px; }
+  .tabs button.on { background: rgba(20,150,130,.18); font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="preview.js"></script>
+</body>
+</html>

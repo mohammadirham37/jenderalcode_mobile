@@ -5,6 +5,7 @@ import '../../core/widgets/common.dart';
 import '../terminal/terminals_screen.dart';
 import 'changes_tab.dart';
 import 'editor_tab.dart';
+import 'file_preview.dart';
 import 'files_tab.dart';
 import 'git_tab.dart';
 import 'open_file.dart';
@@ -61,6 +62,10 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> with SingleTicker
 
   /// Opens [path] in the Editor tab, asking first when edits would be lost.
   Future<void> _open(String path) async {
+    final kind = previewKindOf(path);
+    if (kind != null) {
+      return FilePreviewScreen.push(context, ref.read(projectApiProvider(_key)), path, kind);
+    }
     final s = ref.read(openFileProvider(_key));
     if (s.path != path && s.dirty && !await _confirmDiscard()) return;
     if (!mounted) return;

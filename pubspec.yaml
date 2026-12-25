@@ -84,6 +84,8 @@ flutter:
   # close to the SF Pro look of the desktop app on macOS.
   assets:
     - assets/fonts/inter/OFL.txt
+    # Document preview page, built from web_preview/ (npm run build there).
+    - assets/preview/
   fonts:
     - family: Inter
       fonts:
