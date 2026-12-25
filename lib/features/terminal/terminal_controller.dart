@@ -172,6 +172,19 @@ class TerminalSessionController extends Notifier<TermState> {
     emulator.paste(text);
   }
 
+  /// Sends a prompt written in the compose box: the text as one paste (so
+  /// its newlines stay in the prompt), then Enter a moment later. Agent CLIs
+  /// treat an Enter that arrives with the paste as part of it.
+  Future<void> submit(String text, {Duration enterDelay = const Duration(milliseconds: 150)}) async {
+    if (state.exited) return;
+    if (text.isNotEmpty) {
+      paste(text);
+      await Future<void>.delayed(enterDelay);
+      if (!ref.mounted || state.exited) return;
+    }
+    sendInput('\r');
+  }
+
   /// Queues [data] for `terminal.input`; keys typed in the same tick go out
   /// as one request, in order.
   void sendInput(String data) {

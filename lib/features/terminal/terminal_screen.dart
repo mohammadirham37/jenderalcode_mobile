@@ -30,6 +30,12 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   late final AppLifecycleListener _lifecycle;
   final _focus = FocusNode();
   final _hScroll = ScrollController();
+  final _draft = TextEditingController();
+  final _draftFocus = FocusNode();
+
+  /// Compose box open? Null until chosen: open for agent tabs, where typing
+  /// key by key over the network lags.
+  bool? _compose;
   double _fontSize = defaultTerminalFontSize;
 
   // Pinch zoom, tracked from raw pointers so scrolling keeps working.
@@ -58,6 +64,8 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     _lifecycle.dispose();
     _focus.dispose();
     _hScroll.dispose();
+    _draft.dispose();
+    _draftFocus.dispose();
     super.dispose();
   }
 
@@ -117,6 +125,21 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     ref.read(terminalSessionProvider(_key).notifier).paste(text);
   }
 
+  void _send() {
+    final text = _draft.text;
+    _draft.clear();
+    ref.read(terminalSessionProvider(_key).notifier).submit(text);
+  }
+
+  void _toggleCompose(bool open) {
+    setState(() => _compose = !open);
+    if (!open) {
+      _draftFocus.requestFocus();
+    } else {
+      _focus.requestFocus();
+    }
+  }
+
   Future<void> _close() async {
     final ok = await confirmDialog(
       context,
@@ -138,6 +161,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     final info = s.info;
     final remote = info?.isRemote ?? false;
     final bypass = (info?.bypass ?? false) || ref.watch(bypassTerminalsProvider).contains(widget.terminalId);
+    final compose = _compose ?? (info?.isAgent ?? false);
     final title = (info?.title.isNotEmpty ?? false) ? info!.title : (widget.initialTitle ?? 'Terminal');
     final meta = [
       if (info != null) info.isAgent ? 'agent' : 'shell',
@@ -200,30 +224,33 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
             onPointerMove: _onPointerMove,
             onPointerUp: _onPointerUp,
             onPointerCancel: _onPointerUp,
-            child: _terminal(context, s, ctl, remote),
+            child: _terminal(context, s, ctl, remote, compose),
           ),
         ),
+        if (compose) _ComposeBar(controller: _draft, focusNode: _draftFocus, enabled: !s.exited, onSend: _send),
         _ExtraKeyBar(
           ctrlArmed: s.ctrlArmed,
           enabled: !s.exited,
+          compose: compose,
           onKey: (k) {
             ctl.pressKey(k);
-            if (!_focus.hasFocus) _focus.requestFocus();
+            if (!compose && !_focus.hasFocus) _focus.requestFocus();
           },
           onPaste: _paste,
+          onCompose: () => _toggleCompose(compose),
         ),
       ]),
     );
   }
 
-  Widget _terminal(BuildContext context, TermState s, TerminalSessionController ctl, bool remote) {
+  Widget _terminal(BuildContext context, TermState s, TerminalSessionController ctl, bool remote, bool compose) {
     final theme = terminalThemeFor(Theme.of(context).brightness);
     final style = terminalStyle(_fontSize);
     Widget view({required bool autoResize}) => TerminalView(
           ctl.emulator,
           key: ValueKey(s.generation),
           focusNode: _focus,
-          autofocus: true,
+          autofocus: !compose,
           autoResize: autoResize,
           theme: theme,
           textStyle: style,
@@ -285,18 +312,78 @@ class _Strip extends StatelessWidget {
       );
 }
 
+/// Write a whole prompt on the phone, then send it in one go (paste +
+/// Enter), so network lag never shows while typing.
+class _ComposeBar extends StatelessWidget {
+  const _ComposeBar({
+    required this.controller,
+    required this.focusNode,
+    required this.enabled,
+    required this.onSend,
+  });
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool enabled;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(top: BorderSide(color: cs.outlineVariant)),
+      ),
+      padding: const EdgeInsets.fromLTRB(8, 6, 4, 2),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: enabled,
+            minLines: 1,
+            maxLines: 5,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(fontSize: 14),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Write a prompt, then send',
+              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (_, v, _) => IconButton(
+            tooltip: v.text.isEmpty ? 'Send Enter' : 'Send',
+            onPressed: enabled ? onSend : null,
+            icon: Icon(v.text.isEmpty ? Icons.keyboard_return : Icons.send, color: enabled ? cs.primary : null),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// Esc, Tab, sticky Ctrl, ^C, arrows and a few symbols, above the keyboard.
 class _ExtraKeyBar extends StatelessWidget {
   const _ExtraKeyBar({
     required this.ctrlArmed,
     required this.enabled,
+    required this.compose,
     required this.onKey,
     required this.onPaste,
+    required this.onCompose,
   });
   final bool ctrlArmed;
   final bool enabled;
+  final bool compose;
   final ValueChanged<ExtraKey> onKey;
   final VoidCallback onPaste;
+  final VoidCallback onCompose;
 
   @override
   Widget build(BuildContext context) {
@@ -336,6 +423,17 @@ class _ExtraKeyBar extends StatelessWidget {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: IconButton(
+                tooltip: compose ? 'Type straight into the terminal' : 'Compose a prompt',
+                visualDensity: VisualDensity.compact,
+                isSelected: compose,
+                onPressed: enabled ? onCompose : null,
+                icon: const Icon(Icons.edit_note, size: 22),
+                selectedIcon: Icon(Icons.edit_note, size: 22, color: cs.primary),
+              ),
+            ),
             for (final k in ExtraKey.values)
               key(k.label, enabled ? () => onKey(k) : null,
                   active: k == ExtraKey.ctrl && ctrlArmed, tip: k.name),
