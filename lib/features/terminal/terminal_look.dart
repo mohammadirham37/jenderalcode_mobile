@@ -105,3 +105,13 @@ Size measureCell(TerminalStyle style) {
     cell,
   );
 }
+
+/// Terminal text for copying: wrapped rows joined, trailing spaces on each
+/// line and blank lines at the end dropped.
+String terminalCopyText(String raw) {
+  final lines = raw.split('\n').map((l) => l.trimRight()).toList();
+  while (lines.isNotEmpty && lines.last.isEmpty) {
+    lines.removeLast();
+  }
+  return lines.join('\n');
+}

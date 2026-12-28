@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jenderalcode_mobile/core/rpc/models.dart';
 import 'package:jenderalcode_mobile/core/rpc/rpc_client.dart';
 import 'package:jenderalcode_mobile/features/terminal/extra_keys.dart';
+import 'package:jenderalcode_mobile/features/terminal/terminal_look.dart';
 import 'package:jenderalcode_mobile/features/terminal/terminal_state.dart';
+import 'package:xterm/xterm.dart';
 
 const tid = 't1';
 
@@ -138,6 +140,15 @@ void main() {
       final ep = chunkInput(emoji);
       expect(ep.join(), emoji);
       expect(ep.first.length, 16383);
+    });
+  });
+
+  group('copy text', () {
+    test('trims line ends and trailing blank lines, joins wrapped rows', () {
+      expect(terminalCopyText('a  \nb\n   \n\n'), 'a\nb');
+      final t = Terminal()..resize(10, 5);
+      t.write('hello world, long line\r\nnext   ');
+      expect(terminalCopyText(t.buffer.getText()), 'hello world, long line\nnext');
     });
   });
 }

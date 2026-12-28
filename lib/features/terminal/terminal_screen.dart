@@ -30,6 +30,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   late final AppLifecycleListener _lifecycle;
   final _focus = FocusNode();
   final _hScroll = ScrollController();
+  final _sel = TerminalController();
   final _draft = TextEditingController();
   final _draftFocus = FocusNode();
 
@@ -66,6 +67,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     _hScroll.dispose();
     _draft.dispose();
     _draftFocus.dispose();
+    _sel.dispose();
     super.dispose();
   }
 
@@ -123,6 +125,22 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     final text = data?.text;
     if (text == null || text.isEmpty) return;
     ref.read(terminalSessionProvider(_key).notifier).paste(text);
+  }
+
+  Future<void> _copySelection() async {
+    final range = _sel.selection;
+    if (range == null) return;
+    final ctl = ref.read(terminalSessionProvider(_key).notifier);
+    final text = terminalCopyText(ctl.emulator.buffer.getText(range));
+    _sel.clearSelection();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied'), duration: Duration(seconds: 1)));
+  }
+
+  void _openText() {
+    final ctl = ref.read(terminalSessionProvider(_key).notifier);
+    final text = terminalCopyText(ctl.emulator.buffer.getText());
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _TerminalTextScreen(text: text)));
   }
 
   void _send() {
@@ -188,6 +206,20 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
           Text(meta, style: mono(context, size: 11, color: cs.onSurfaceVariant)),
         ]),
         actions: [
+          ListenableBuilder(
+            listenable: _sel,
+            builder: (_, _) => _sel.selection == null
+                ? IconButton(
+                    tooltip: 'Select text to copy',
+                    icon: const Icon(Icons.select_all, size: 20),
+                    onPressed: _openText,
+                  )
+                : IconButton(
+                    tooltip: 'Copy selection',
+                    icon: Icon(Icons.copy, size: 20, color: cs.primary),
+                    onPressed: _copySelection,
+                  ),
+          ),
           IconButton(
             tooltip: 'Smaller text',
             icon: const Icon(Icons.text_decrease, size: 20),
@@ -249,6 +281,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     Widget view({required bool autoResize}) => TerminalView(
           ctl.emulator,
           key: ValueKey(s.generation),
+          controller: _sel,
           focusNode: _focus,
           autofocus: !compose,
           autoResize: autoResize,
@@ -283,6 +316,42 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Everything in the terminal (scrollback and screen) as plain text, so the
+/// phone's own selection handles, Copy and Select all work on it.
+class _TerminalTextScreen extends StatelessWidget {
+  const _TerminalTextScreen({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Select text'),
+        actions: [
+          IconButton(
+            tooltip: 'Copy all',
+            icon: const Icon(Icons.copy_all),
+            onPressed: text.isEmpty
+                ? null
+                : () async {
+                    await Clipboard.setData(ClipboardData(text: text));
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied'), duration: Duration(seconds: 1)));
+                  },
+          ),
+        ],
+      ),
+      body: text.isEmpty
+          ? Center(child: Text('Nothing to copy yet.', style: TextStyle(color: cs.onSurfaceVariant)))
+          : SingleChildScrollView(
+              reverse: true,
+              padding: const EdgeInsets.all(12),
+              child: SelectableText(text, style: mono(context, size: 12.5)),
+            ),
     );
   }
 }
